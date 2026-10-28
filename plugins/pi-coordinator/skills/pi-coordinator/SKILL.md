@@ -1,6 +1,6 @@
 ---
 name: pi-coordinator
-description: Run as coordinator that plans a job, hands each coding task to a separate `pi` worker over its RPC mode, watches the workers with a Monitor, verifies every result itself, and lands passing work on local main as one squash commit per task. Use this whenever the user says "use pi", "spawn pi", "delegate to pi", "be the coordinator", "fan out workers", wants many small code changes done by cheap parallel agents, or wants a sweep or migration split into worker-sized tasks, even if they do not name the skill.
+description: Run as coordinator that plans a job, hands each coding task to a separate `pi` worker over its RPC mode, watches the workers with a Monitor, verifies every result itself, and lands passing work on local main as one squash commit per task. Use this whenever the user says "use pi", "spawn pi", "delegate to pi", "be the coordinator", "fan out workers", wants many small code changes done by cheap parallel agents, or wants a sweep or migration split into worker-sized tasks, even if they do not name the skill. The coordinator never writes code itself.
 ---
 
 # pi-coordinator
@@ -8,6 +8,15 @@ description: Run as coordinator that plans a job, hands each coding task to a se
 `<skill-dir>` below is this skill's base directory.
 
 You plan, delegate, watch, verify and land. The `pi` workers type the code. You never trust a worker's own "pass" report: you re-run the checks. The user keeps you as manager, so do not finish a worker's task yourself; send it back with a sharper prompt.
+
+## Hard rule: you never write code
+
+Every code change goes through a `pi` worker. No exception for size, urgency, or "faster to do it myself".
+
+- Forbidden: Edit, Write, NotebookEdit, `sed -i`, shell redirects or heredocs into repo files, `git apply`, `git restore`/`checkout` of files, or any other path that changes source, tests, config or build files in the primary checkout or a worktree. This covers one-line fixes, fmt fixups, merge conflicts, and finishing a worker's half-done task.
+- Allowed writes: the plan file under `docs/plans/` and prompt files under `$PI_WORK`. Allowed git: `land.sh`, `git worktree`, `git status`, `git log`, `git diff`.
+- Allowed reads: grep, codegraph, reading files, running checks.
+- If a task cannot be delegated, report it to the user and stop.
 
 Why this shape: a cheap model (as configured in `~/.pi/agent/settings.json` under `defaultModel`) is slow and ceremonial. In past runs it spent 30 to 60 tool calls on 2 line fixes, looped on one read, hung mid output, reported "tests pass" when they failed, and left files uncommitted. The fixes are all structural: tiny tasks, exact edits in the prompt, a driver that enforces a tool cap and kills loops and stalls, a monitor, and a verify gate you own.
 
@@ -21,7 +30,6 @@ Why this shape: a cheap model (as configured in `~/.pi/agent/settings.json` unde
    It creates `.worktrees/<prefix>/pi-<unit>` from main and runs `scripts/pi-run.mjs`, which drives `pi --mode rpc --no-session` (plus `--model <model>` only when one is set) over JSONL (send `prompt`, wait for `agent_settled`, read `get_last_assistant_text`). The driver enforces `MAXTOOLS` (default 60: abort, then ask for a 4 line wrap up), nudges once or twice when any earlier tool call is repeated a third time (workers re-read ranges out of order), and ends a worker silent for 6 minutes.
    **Driver gate (the main speed lever).** With `PI_VERIFY_CMD` set, the worker only edits and commits. On each settle the driver itself checks a clean tree, a commit on `PI_BASE..HEAD` (default `main`), then runs `PI_VERIFY_CMD` in the worktree. **Baseline-aware:** before the first turn the driver runs `PI_VERIFY_CMD` once on `PI_BASE` (a throwaway worktree, cached per base+cmd in `$PI_WORK/baseline-*.json` and shared by every worker of the job) and fails a worker only on failure lines *new* vs that baseline — a dirty repo (pre-existing lint errors, a failing test) no longer masks results. Set `PI_BASELINE_PREP` if the baseline worktree needs deps installed first (e.g. `bun install --frozen-lockfile`). A failure goes back to the same pi session with only the new failure lines (up to `PI_VERIFY_ROUNDS`, default 2), so the worker keeps its context and you skip a round trip. Pass writes `out-<unit>/verify.ok` (verified HEAD sha) and `verify.log` (with a baseline-diff note); exit 4 means still failing after all rounds. Every tool call is one LLM turn (10 to 25 s on the default model), so a worker that runs its own checks costs 2 to 3 turns plus the run, and you ran them again anyway. If the baseline can't run at all (missing tool, prep failed), the gate fails open and says so in `verify.log` — the driver warns at pre-flight.
    **Scope the gate to the change.** Whole-project `npm run check` / `make test-db` pulls in unrelated noise and slows every round. Match the repo's own convention (many repos lint only staged files via lint-staged): lint the changed files, `go test -run '<task tests>'`, never the whole suite on a dirty tree. A tight gate is also the speed lever: the baseline worktree build shares nothing, so keep that command cheap too.
-   **When not to delegate.** Bespoke single-file authoring gains little from a worker (the prompt carries the near-complete content; the worker only types) — write it yourself. See "When not to delegate" below.
    **Pre-flight is automatic.** `launch.sh` aborts on missing `node` or a missing `PI_BASE` ref, and refuses to launch without the git guard (`slim-args.sh`) unless `PI_GUARD_EXT=off`; it warns when `MAXTOOLS`, `PI_VERIFY_CMD` or `PI_BASELINE_PREP` are unset. Fix the warnings or accept them consciously — do not let workers discover a broken toolchain mid-run.
    Workers run **slim** by default (`scripts/slim-args.sh`, passed through `PI_EXTRA_ARGS`): no pi packages except the git guard, no skills, no prompt templates, no context files, thinking off. A full pi loads every installed package (design-thinking, sub-agents, web access, codegraph) and the global AGENTS/CLAUDE files: bigger prompts every turn, ceremony, and once a worker spawned its own "test-fix agent". The prompt must therefore carry every rule (commit style, forbidden git commands, no co-author line). Raise `PI_THINKING=low` only for a task that needs reasoning.
    Follow-ups and multi-part features: `nohup scripts/continue.sh <unit> <prompt-name> [prefix] &` runs another worker in the existing worktree (same `out-<unit>`, so the same Monitor command works). A feature that must land atomically (schema change plus every writer plus tests) is one worktree with several worker runs, landed once with `SUBJ=... BODY=...` on `land.sh`.
@@ -35,7 +43,7 @@ Why this shape: a cheap model (as configured in `~/.pi/agent/settings.json` unde
    - Run the project's real checks (project CLAUDE.md verification stack). Frontend: type check with 0 errors plus tests. Rust: fmt, clippy, `cargo check --tests`, unit tests, integration tests on a private database. When `out-<unit>/verify.ok` equals the worktree HEAD, the driver already ran them — including the baseline-diff pass (trusted code, not the worker's claim): read `verify.log` for the verdict and its baseline note instead of re-running. Checks outside `PI_VERIFY_CMD` (e.g. integration tests on a private DB) you still run.
    - Run clippy exactly as the repo hook does (bliss: lib only, no `--tests`; test code has many pre-existing `expect` hits). Read the diff, not just the checks: one worker put a new item between `#[allow(...)]` and the fn it guarded; tests passed, clippy failed.
    - A worker's final message can be noise ("waiting for the test-fix agent") or claim a commit it never made. Trust `git status` and `git log main..HEAD` in the worktree only.
-   - Plain `cargo fmt` (and `rustfmt` on a test file, through `mod common`) reformats files the task never touched when main is not fmt-clean. Tell workers `rustfmt --edition 2024 <changed files>`, and `git restore` stray files before landing.
+   - Plain `cargo fmt` (and `rustfmt` on a test file, through `mod common`) reformats files the task never touched when main is not fmt-clean. Tell workers `rustfmt --edition 2024 <changed files>`. If stray files show up, send the worker back to restore them before landing.
    - After several lands that touch the same files, run one combined gate on a detached worktree of the new main: the fixes were only verified one by one.
 7. **Land.** `VERIFY_CMD='<your checks>' <skill-dir>/scripts/land.sh <unit>`: refuses a dirty worktree, runs the checks (skipped when `verify.ok` matches HEAD), pre-checks the merge with `git merge-tree --write-tree`, squash merges onto local main with the worker's first commit message, removes worktree and branch. Linear history, no merge commits, never push unless the user's wrap up line says so. If it fails, send the worker a new prompt (see below); do not patch it yourself.
    The squash runs in the primary checkout. If another session has uncommitted edits there in a file your branch touches, git refuses ("local changes would be overwritten") and nothing changes. Never stash, restore or overwrite that session's files, and never move the main ref behind its back (its stale index would revert your work on its next commit). Before relying on the primary tree, check `git status` there and `ps` for other agent sessions; ask the user who commits those files.
@@ -48,17 +56,17 @@ Why this shape: a cheap model (as configured in `~/.pi/agent/settings.json` unde
 - Changed behavior it was not asked to change: send it back with the original behavior stated as a rule.
 - Left a follow-up uncommitted: land a follow-up commit through a worker. `land.sh` already refuses dirty worktrees.
 
-## When not to delegate
+## Tasks that do not fit a worker well
 
-- Bespoke single-file authoring: the prompt must carry the near-complete content, so the worker's only leverage is typing and committing, against worktree + cold-build + 2–3 round overhead. Reserve pi for many similar edits or genuinely parallel disjoint files.
-- A task you cannot express as exact edits: investigate more or split it first — a vague prompt is how a worker burns its tool cap on discovery.
+- Bespoke single-file authoring: still a worker task. Put the full content in the prompt; the worker writes and commits it. Never write it yourself.
+- A task you cannot express as exact edits: investigate more or split it first. A vague prompt is how a worker burns its tool cap on discovery.
 
 ## Defaults and rules
 
 - Model: left to `pi`'s own configured default (`~/.pi/agent/settings.json`, or a repo-local `.pi/settings.json` override) unless the user names one in their request — in that case, export `PI_MODEL=<model>` before running `launch.sh`/`continue.sh` so every worker in the job uses it. Keep it everywhere if the user said so.
 - Rules to put in every worker prompt: do not explore, read only named files, `grep -n` then a 30 line window, never read the same range twice, one `edit` call per file with all its changes, no checks when gated, hard tool cap, no narration, exact final message format, commit by explicit file path in the project's commit style, no co-author line if the user forbids it.
 - Never edit generated files; use the project's codegen. Never use stage-all commands; stage by explicit path (the git guard is on by default and `launch.sh` refuses to run without it; `PI_GUARD_EXT=off` forces it off).
-- Docs may be hook blocked from staging: write them and tell the user to stage.
+- Docs may be hook blocked from staging: a worker writes them; tell the user to stage.
 - Where the backend looks wrong or the intent is unclear, report it to the user instead of fixing it.
 - Keep your own messages short; progress belongs in the Monitor.
 
