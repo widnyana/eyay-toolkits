@@ -11,8 +11,9 @@
  * graph in the Design Thinking output format. Full specs live in the package's references/ directory,
  * loaded on demand — not inlined here, to keep the injected prompt small.
  * Separately, an ALWAYS-ON LSP reminder composes into every run's system
- * prompt while the harness exposes an `lsp` tool (mode-independent); without
- * one, the user is told once per session how to enable it.
+ * prompt while the harness exposes LSP tools (omp `lsp`, or pi-lsp `lsp_*`;
+ * mode-independent); without them, the user is told once per session how to
+ * enable it.
  *
  * Commands:
  *   /research-prompt <msg>  Meta Research Prompt Generator (references/meta-research.md)
@@ -212,11 +213,24 @@ LSP FIRST — a language server is available in this session.
   continue without repeating it.
 `.trim();
 
+/** pi-lsp (pi install npm:pi-lsp) flavor: five `lsp_*` tools, no rename or
+ *  code actions. */
+const LSP_REMINDER_PI_LSP = `
+LSP FIRST - a language server is available in this session.
+- definitions, references, hover, symbols, diagnostics: use \`lsp_definition\`,
+  \`lsp_references\`, \`lsp_hover\`, \`lsp_symbols\`, \`lsp_diagnostics\`.
+- NEVER hand-grep for definitions/references when an \`lsp_*\` tool answers the
+  same question - it follows shadowing and re-exports that text search misses.
+- If the tools report no configured server for this project, tell the user ONCE
+  this session how to enable one (.pi/lsp.json or ~/.pi/agent/lsp.json, server
+  binary on PATH), then continue without repeating it.
+`.trim();
+
 const LSP_SUGGESTION_OMP =
 	"LSP Reminder: no `lsp` tool in this session — LSP is disabled. Enable it in settings, or add a server for this project (lsp.json; auto-detect needs a root marker plus the server binary on PATH). Until then, code intelligence falls back to text search.";
 
 const LSP_SUGGESTION_PI =
-	"LSP Reminder: pi has no LSP integration — code intelligence falls back to text search. omp provides a built-in `lsp` tool.";
+	"LSP Reminder: no LSP tools in this session. Install pi-lsp (`pi install npm:pi-lsp`) and add a server in .pi/lsp.json or ~/.pi/agent/lsp.json. Until then, code intelligence falls back to text search.";
 
 // Output-format section headers (code and interface skeletons). A real graph renders the fixed set;
 // VERDICT is mandatory. Requiring VERDICT + ≥3 others avoids tripping on a bare
@@ -296,7 +310,8 @@ export default function designThinkingExtension(pi: ExtensionAPI) {
 	// pi 0.84.3 and omp; omp is detected via its pi.logger surface (absent on
 	// pi) only to pick the suggestion text.
 	let lspProbed = false;
-	let lspCapable = false;
+	// The reminder block for the detected LSP flavor; undefined = no LSP tools.
+	let lspReminder: string | undefined;
 	let lspSuggested = false;
 
 	function isOmp(): boolean {
@@ -308,14 +323,18 @@ export default function designThinkingExtension(pi: ExtensionAPI) {
 		try {
 			const tools: Array<{ name?: string }> =
 				(pi as ExtensionAPI & { getAllTools?: () => unknown[] }).getAllTools?.() ?? [];
-			lspCapable = tools.some((t) => t?.name === "lsp");
+			lspReminder = tools.some((t) => t?.name === "lsp")
+				? LSP_REMINDER
+				: tools.some((t) => t?.name?.startsWith("lsp_"))
+					? LSP_REMINDER_PI_LSP
+					: undefined;
 		} catch {
-			lspCapable = false;
+			lspReminder = undefined;
 		}
 	}
 
 	function maybeSuggestLsp(ctx: ExtensionContext): void {
-		if (lspSuggested || lspCapable || !ctx.hasUI) return;
+		if (lspSuggested || lspReminder || !ctx.hasUI) return;
 		lspSuggested = true;
 		ctx.ui.notify(isOmp() ? LSP_SUGGESTION_OMP : LSP_SUGGESTION_PI, "info");
 	}
@@ -535,7 +554,7 @@ export default function designThinkingExtension(pi: ExtensionAPI) {
 		if (!lspProbed) probeLsp();
 		const parts = [event.systemPrompt];
 		if (mode === "on") parts.push(DISTILLED + "\n");
-		if (lspCapable) parts.push(LSP_REMINDER + "\n");
+		if (lspReminder) parts.push(lspReminder + "\n");
 		if (parts.length === 1) return undefined;
 		return { systemPrompt: parts.join("\n\n") };
 	});

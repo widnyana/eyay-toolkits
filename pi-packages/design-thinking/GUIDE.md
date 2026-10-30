@@ -222,7 +222,7 @@ Tips:
 | `/dt` state | `.claude/design-thinking.local.md` in the project, re-announced at session start | kept in the session; shown in the status bar |
 | Edits before approval | rule only | blocked mechanically, dialog to approve |
 | Specs the agent reads | the `design-thinking`, `design-graph`, `graph-protocol` skills and `references/` | the package `references/` directory (absolute path injected while `/dt` is on) |
-| LSP reminder | no | yes, always on: use the language server when the session has one |
+| LSP reminder | no | yes, always on: use the language server when the session has one (omp `lsp`, or pi with pi-lsp) |
 
 Claude Code: add `.claude/*.local.md` to `.gitignore`. It is per-user state.
 

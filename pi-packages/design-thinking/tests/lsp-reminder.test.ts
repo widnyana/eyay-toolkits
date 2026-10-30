@@ -3,7 +3,7 @@
  * extension.
  *
  * Contract:
- *   - `lsp` tool present → LSP reminder composes into EVERY run's prompt,
+ *   - `lsp` tool (omp) or `lsp_*` tools (pi-lsp) present → LSP reminder composes into EVERY run's prompt,
  *     regardless of /dt mode; no suggestion is emitted.
  *   - mode "on" composes DISTILLED on top; mode "off" injects the reminder
  *     alone (LSP discipline is mode-independent).
@@ -108,7 +108,17 @@ describe("design-thinking lsp reminder", () => {
 		const h = makeHarness({ tools: [{ name: "read" }], omp: false });
 		await h.start();
 		expect(h.notes).toHaveLength(1);
-		expect(h.notes[0]).toContain("pi has no LSP");
+		expect(h.notes[0]).toContain("pi install npm:pi-lsp");
+	});
+
+	test("pi-lsp tools (lsp_*) → pi-lsp reminder, no suggestion", async () => {
+		const h = makeHarness({ tools: [{ name: "lsp_definition" }, { name: "lsp_references" }], omp: false });
+		await h.start();
+		expect(h.notes).toHaveLength(0);
+		const r = (await h.fire("before_agent_start", RUN)) as { systemPrompt: string };
+		expect(r.systemPrompt).toContain("LSP FIRST");
+		expect(r.systemPrompt).toContain("lsp_definition");
+		expect(r.systemPrompt).not.toContain("code_actions");
 	});
 
 	test("probe without session_start still injects, never suggests", async () => {
