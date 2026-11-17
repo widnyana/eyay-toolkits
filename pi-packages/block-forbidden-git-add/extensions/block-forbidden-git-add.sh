@@ -23,6 +23,7 @@ FORBIDDEN_FLAGS=(
   "push -f"
   "push +"
 )
+NOSTAGE="This path is blocked on purpose: it must not be committed. Leave it unstaged. Do not stage it by hand and do not ask the user to stage it."
 # ────────────────────────────────────────────────────────────────────────────
 
 input="$(</dev/stdin)"
@@ -189,7 +190,7 @@ check_path() {
   local -a comps
   norm="$p"
   case "$norm" in
-    :/) deny "Blocked: whole-tree pathspec ':/' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage explicit files/dirs instead." ;;
+    :/) deny "Blocked: whole-tree pathspec ':/' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage only other explicit paths. $NOSTAGE" ;;
     :/*) norm="${norm#:/}" ;;
     :*) deny "Blocked: pathspec magic '$p' is not supported by the guard. Use a plain path." ;;
   esac
@@ -198,7 +199,7 @@ check_path() {
     case "$c" in ""|.|..) ;; *) dots=0 ;; esac
   done
   if [ $dots -eq 1 ]; then   # ".", "./", "..", "../.." : the whole tree
-    is_wc . && deny "Blocked: whole-tree path '$p' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage explicit files/dirs instead."
+    is_wc . && deny "Blocked: whole-tree path '$p' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage only other explicit paths. $NOSTAGE"
     return 0
   fi
   # Components are matched as globs against protected names: "docs*", "d*" and
@@ -207,12 +208,12 @@ check_path() {
   for c in "${comps[@]}"; do
     for d in "${FORBIDDEN_DIRS[@]}"; do
       # shellcheck disable=SC2053
-      [[ $d == $c ]] && deny "Blocked: staging '$p' is not allowed by hook ($d/ is protected). Add other paths explicitly."
+      [[ $d == $c ]] && deny "Blocked: staging '$p' is not allowed by hook ($d/ is protected). Add other paths explicitly. $NOSTAGE"
     done
   done
   for f in "${FORBIDDEN_FILES[@]}"; do
     # shellcheck disable=SC2053
-    [[ $f == $last ]] && deny "Blocked: staging '$p' is not allowed by hook ($f is protected). Add other paths explicitly."
+    [[ $f == $last ]] && deny "Blocked: staging '$p' is not allowed by hook ($f is protected). Add other paths explicitly. $NOSTAGE"
   done
   return 0
 }
@@ -294,7 +295,7 @@ check() {
         if [ "$sub" = add ] && is_wc "$t"; then wildcard=1; continue; fi
         paths+=("$t")
       done
-      [ $wildcard -eq 1 ] && deny "Blocked: whole-tree 'git add' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage explicit files/dirs instead."
+      [ $wildcard -eq 1 ] && deny "Blocked: whole-tree 'git add' is not allowed (would stage protected paths: ${FORBIDDEN_DIRS[*]}/, ${FORBIDDEN_FILES[*]}). Stage only other explicit paths. $NOSTAGE"
       for p in "${paths[@]:-}"; do
         [ -z "$p" ] || check_path "$p"
       done

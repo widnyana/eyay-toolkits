@@ -147,6 +147,8 @@ the `add` segment.
 
 ## Legit bypass
 
+A blocked path is one that must not be committed. Leave it unstaged: no manual staging, and the agent must not ask you to stage it.
+
 This is a safety hook and over-blocks on purpose. When you are certain a
 blocked command is correct, run it yourself in the terminal — the hook only
 governs commands Claude issues through the Bash tool, not your shell.
