@@ -19,7 +19,7 @@ source of truth, two loaders.
   `git commit --amend`, `git push --force|-f|+refspec` (also `-uf`, `--forc`)
 - Whole-tree commit: `git commit -a|-am|--all`
 
-A blocked path is one that must not be committed. Leave it unstaged: no manual staging, and the agent must not ask you to stage it.
+A blocked path is one that must not be committed. The agent leaves it unstaged: it does not stage it by hand and does not ask you to stage it.
 
 Commands are parsed with a quote-aware tokenizer: commit messages and heredoc
 bodies never trigger a rule, and `sh -c "git ..."`, `eval`, `$(...)` wrappers

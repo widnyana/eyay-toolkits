@@ -135,6 +135,8 @@ wrappers are scanned too: `sh -c "git ..."`, `eval "git ..."`, `"$(git ...)"`
 and backticks inside quotes. `git add docs/x.md && git status` is denied for
 the `add` segment.
 
+A blocked path is one that must not be committed. The agent leaves it unstaged: it does not stage it by hand and does not ask you to stage it.
+
 ## What it does NOT block (known gaps)
 
 - **Already-staged commits:** once a file is in the index by other means, a
@@ -147,11 +149,10 @@ the `add` segment.
 
 ## Legit bypass
 
-A blocked path is one that must not be committed. Leave it unstaged: no manual staging, and the agent must not ask you to stage it.
-
 This is a safety hook and over-blocks on purpose. When you are certain a
 blocked command is correct, run it yourself in the terminal — the hook only
 governs commands Claude issues through the Bash tool, not your shell.
+That bypass is your choice alone. The agent never asks you to use it.
 
 ## Testing
 
