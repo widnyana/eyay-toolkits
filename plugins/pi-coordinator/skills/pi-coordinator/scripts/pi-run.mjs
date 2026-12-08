@@ -37,6 +37,10 @@ const TMIN = Number(process.env.PI_TIMEOUT_MIN || tmin);
 mkdirSync(S, { recursive: true });
 const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', shell: '/bin/bash', ...opts }).trim();
 const sleep = (ms) => { try { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); } catch {} };
+const startedAt = Date.now();
+const headAtStart = sh('git rev-parse HEAD', { cwd });
+const prefix = (cwd.match(/\/\.worktrees\/([^/]+)\/pi-[^/]+$/) || [])[1] || null;
+writeFileSync(`${outDir}/meta.json`, JSON.stringify({ maxTools: MAX, base: BASE, headAtStart, startedAt, prefix }) + '\n');
 
 // Baseline (T): PI_VERIFY_CMD output on PI_BASE, cached per (base, cmd) so N workers run it once.
 // Exit code is data, not a crash: a dirty baseline is still a usable failure set. Only infra
@@ -113,6 +117,7 @@ const finish = (code, outcome, detail = '') => {
 };
 
 let tools = 0, capped = false, wrapped = false, nudged = 0, nudging = false, rounds = 0, failed = '';
+let changedFiles = false, retryFailed = false;
 const seen = new Map(); // tool signature -> times called
 const toolResults = [];
 
@@ -136,6 +141,8 @@ function drive() {
       events.write(line.startsWith('{') ? `{"t":${Date.now()},${line.slice(1)}\n` : line + '\n'); bump();
       let m;
       try { m = JSON.parse(line); } catch { continue; }
+      if (m.type === 'auto_retry_end') retryFailed = m.success === false;
+      if (m.type === 'tool_execution_start' && ['write', 'edit', 'notebookedit'].includes(String(m.toolName).toLowerCase())) changedFiles = true;
       if (m.type === 'tool_execution_end') {
         toolResults.push({ toolName: m.toolName, isError: Boolean(m.isError), text: m.result?.content?.[0]?.text ?? '' });
         const broken = firstFailureStreak(toolResults);
@@ -165,6 +172,8 @@ function drive() {
         pi.stdin.write(JSON.stringify({ id: 'wrap', type: 'prompt', message: 'STOP. Tool budget is used up. Do not call any tool. In 4 lines: what you changed, what is left.' }) + '\n');
       } else if (m.type === 'agent_settled') {
         clearTimeout(idleTimer); // the gate can run longer than the idle window
+        const headNow = sh('git rev-parse HEAD', { cwd });
+        if (headNow === headAtStart && !changedFiles && !(tools === 0 && retryFailed)) finish(1, 'ERROR', 'no new commit: worktree HEAD is unchanged and no tool call changed files');
         const back = VERIFY && !capped ? gate() : null;
         if (back && rounds < ROUNDS) {
           rounds++; state(`gate round ${rounds}: failed, sending back`); bump();
@@ -176,8 +185,10 @@ function drive() {
         pi.stdin.write(JSON.stringify({ id: 'last', type: 'get_last_assistant_text' }) + '\n');
       } else if (m.type === 'response' && m.command === 'get_last_assistant_text') {
         clearTimeout(timer);
+        const text = m.data?.text ?? '';
+        if (tools === 0 && !text.trim() && retryFailed) finish(1, 'ERROR', 'provider timeout: zero tool calls, empty assistant turn, auto_retry_end success=false');
         const outcome = failed ? 'VERIFY-FAILED' : capped ? 'CAPPED' : VERIFY ? 'VERIFIED' : 'SETTLED-UNVERIFIED';
-        finish(failed ? 4 : 0, outcome, (capped ? `Tool budget ${MAX} exhausted.\n` : '') + (m.data?.text ?? '(no text)'));
+        finish(failed ? 4 : 0, outcome, (capped ? `Tool budget ${MAX} exhausted.\n` : '') + (text || '(no text)'));
       }
     }
   });
