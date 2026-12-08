@@ -14,7 +14,7 @@ pi install npm:@widnyana/pi-coordinator
 omp install /path/to/eyay-toolkits/pi-packages/pi-coordinator
 ```
 
-Requires `node`, `git`, `bash` and the `pi` CLI on PATH. Workers run slim (`scripts/slim-args.sh`): no packages except the git guard, no skills, no context files.
+Requires `node`, `git`, `bash` and the `pi` CLI on PATH. Workers run slim (`scripts/slim-args.sh`): no packages except the bundled git guard (`scripts/guard/`), no skills, no context files.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Invoke the coordinator skill whenever you want work fanned out: "be the coordina
 | Path | Purpose |
 |---|---|
 | `skills/pi-coordinator/SKILL.md` | the coordinator skill (workflow, gating, failure handling) |
-| `skills/pi-coordinator/scripts/` | `launch.sh`, `continue.sh`, `pi-run.mjs`, `monitor.sh`, `tail.sh`, `land.sh`, `slim-args.sh`, `lib/` |
+| `skills/pi-coordinator/scripts/` | `launch.sh`, `continue.sh`, `pi-run.mjs`, `monitor.sh`, `tail.sh`, `land.sh`, `slim-args.sh`, `guard/`, `lib/` |
 | `skills/pi-coordinator/references/prompt-template.md` | worker prompt skeleton and sizing rules |
 | `skills/pi-coordinator/tests/`, `skills/pi-coordinator/test.sh` | monitor and baseline tests, script syntax check |
 | `tests/land.test.ts` | smoke test: runs `land.sh` against scratch git repos |
@@ -44,5 +44,6 @@ Invoke the coordinator skill whenever you want work fanned out: "be the coordina
 ```bash
 bash skills/pi-coordinator/test.sh
 node --experimental-strip-types tests/land.test.ts
+node --test tests/*.test.mjs
 bun ../../scripts/check-drift.ts --check
 ```
