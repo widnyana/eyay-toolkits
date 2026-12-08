@@ -1,5 +1,6 @@
 // Blocks `git add -A` and friends by running the shared check script
 // (same deny contract as the Claude hook in plugins/block-forbidden-git-add/).
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -16,16 +17,20 @@ export default function (pi: ExtensionAPI) {
     const command = (event.input as { command?: string } | undefined)?.command;
     if (!command) return;
 
-    const proc = Bun.spawn(["bash", SCRIPT], {
-      stdin: new Response(JSON.stringify({ tool_input: { command }, cwd: process.cwd() })).body,
-      stdout: "pipe",
-      stderr: "pipe",
+    const proc = spawnSync("bash", [SCRIPT], {
+      input: JSON.stringify({ tool_input: { command }, cwd: process.cwd() }),
+      encoding: "utf8",
     });
+    if (proc.error || proc.status !== 0) {
+      return {
+        block: true,
+        reason: `block-forbidden-git-add could not evaluate the command: ${proc.error?.message ?? proc.stderr.trim()}`,
+      };
+    }
     let out: any = null;
     try {
-      out = JSON.parse(await new Response(proc.stdout).text());
+      out = JSON.parse(proc.stdout);
     } catch {}
-    await proc.exited;
 
     const decision = out?.hookSpecificOutput?.permissionDecision;
     if (decision === "deny") {
