@@ -56,8 +56,5 @@ Slim workers load only the git guard by default. Two opt-ins add tool schemas to
 bash skills/pi-coordinator/test.sh
 node --experimental-strip-types tests/land.test.ts
 node --test tests/*.test.mjs
-node --test tests/status.test.mjs
-node --test tests/progress.test.mjs
-node --test tests/pi-run.test.mjs
 bun ../../scripts/check-drift.ts --check
 ```

@@ -120,6 +120,20 @@ test('prefix scopes worktree discovery', () => {
   }
 });
 
+test('footer counts phase-suffixed running states', () => {
+  const root = mkdtempSync(join(tmpdir(), 'prog-'));
+  const repo = join(root, 'repo');
+  const S = join(root, 'work');
+  mkdirSync(repo, { recursive: true });
+  mkdirSync(join(S, 'out-x'), { recursive: true });
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  writeFileSync(join(S, 'out-x', 'state.txt'), '1 running: prompt sent\n');
+  const r = run(['--once'], { PI_WORK: S, PI_REPO: repo });
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /running=1/);
+  assert.doesNotMatch(r.stdout, /running=0/);
+});
+
 test('requested unit without out dir is reported', () => {
   const { repo, S } = fixture();
   const r = run(['--once', 'zzz'], { PI_WORK: S, PI_REPO: repo, PI_BASE: 'main' });

@@ -173,7 +173,7 @@ const footer = (rows, missing) => {
   for (const r of rows) for (const w of r.warnings) out.push(`! ${r.unit}: ${w}`);
   const done = rows.filter((r) => r.outcome != null).length;
   const problems = rows.filter((r) => r.warnings.length > 0).length;
-  out.push(`workers=${rows.length} running=${rows.filter((r) => r.state === 'running').length} done=${done} problems=${problems}`);
+  out.push(`workers=${rows.length} running=${rows.filter((r) => String(r.state ?? '').startsWith('running')).length} done=${done} problems=${problems}`);
   for (const u of missing) out.push(`requested ${u}: no out-${u}`);
   return out.join('\n') + '\n';
 };
