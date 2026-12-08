@@ -26,7 +26,7 @@ FORBIDDEN_FLAGS=(
 NOSTAGE="This path is blocked on purpose: it must not be committed. Leave it unstaged. Do not stage it by hand and do not ask the user to stage it."
 # ────────────────────────────────────────────────────────────────────────────
 
-input="$(</dev/stdin)"
+IFS= read -r -d '' input || true
 
 # Fail closed without jq: we cannot parse the payload, so refuse anything that
 # mentions git. The JSON below is static, no jq needed to emit it.

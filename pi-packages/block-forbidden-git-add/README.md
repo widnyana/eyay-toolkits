@@ -41,7 +41,7 @@ a local path (or publish this directory as its own npm package).
 ## Requirements
 
 - `jq` on PATH (used by the check script)
-- Runs wherever `bash` exists (macOS/Linux; on Windows needs a bash available to Bun)
+- Runs wherever `bash` exists (macOS/Linux; on Windows needs a bash on PATH). The extension uses only node built-ins, so it loads under pi (node) and omp (bun).
 
 ## Per-project override
 
