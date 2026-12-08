@@ -147,3 +147,13 @@ test('renderTable: landed row', () => {
   const s = renderTable([{ unit: 'u1', landed: true, commits: 1 }]);
   assert.ok(s.includes('landed'));
 });
+
+test('warnings: running with phase suffix triggers idle warning', () => {
+  const w = warnings({ state: 'running: prompt sent', idleSec: 300 });
+  assert.ok(w.some((e) => /idle 300s while running/.test(e)));
+});
+
+test('renderTable: running with phase suffix is colored green', () => {
+  const s = renderTable([{ unit: 'a', state: 'running: prompt sent', outcome: null, tools: 1, cap: 5 }], { color: true, width: 120 });
+  assert.ok(s.includes('\x1b[32m'));
+});

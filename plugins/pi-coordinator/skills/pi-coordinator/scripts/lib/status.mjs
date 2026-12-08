@@ -73,7 +73,7 @@ export const parseMeta = (text) => {
 export const warnings = (row = {}) => {
   const out = [];
   const { state, outcome, tools, cap, idleSec, dirty, headAtStart, head, metaMissing, retryFailed } = row;
-  if (state === 'running' && idleSec > 120) out.push(`idle ${idleSec}s while running`);
+  if (String(state ?? '').startsWith('running') && idleSec > 120) out.push(`idle ${idleSec}s while running`);
   if (retryFailed) out.push('provider timeout (auto_retry_end success=false)');
   if (cap != null && tools != null && tools >= cap && outcome == null) out.push(`tool cap reached (${tools}/${cap})`);
   if (outcome === 'VERIFIED' && headAtStart && head && head === headAtStart) out.push('VERIFIED with no new commit (HEAD == headAtStart)');
@@ -84,7 +84,7 @@ export const warnings = (row = {}) => {
 };
 
 const colorCode = (text) => {
-  if (text === 'running') return 32;
+  if (/^running/.test(String(text ?? ''))) return 32;
   if (/^gate round \d+: failed, sending back$/.test(text)) return 33;
   if (/^(CAPPED|ERROR|STALLED|TIMEOUT|VERIFY-FAILED|EXITED.*)$/.test(text)) return 31;
   if (text === 'VERIFIED') return 36;
