@@ -9,7 +9,7 @@ Claude Code acts as coordinator and never writes code itself: it plans a job, ha
 /plugin install pi-coordinator@eyay-toolkits
 ```
 
-Needs `pi`, `node` and `git` on `PATH`. Claude Code only: the workflow uses the Monitor tool.
+Needs `pi`, `node` and `git` on `PATH`. Runs on Claude Code (Monitor tool), pi and omp (run `monitor.sh` in a shell).
 
 ## Usage
 
@@ -34,6 +34,8 @@ Say "use pi", "delegate to pi" or "be the coordinator". The skill then:
    06:13:28 [auth-fix] --- settled ---
    [auth-fix] DONE: PASS
    ```
+
+   `scripts/progress.sh` prints the whole job as one live table (state, tools/cap, idle, commits, dirty, gate, last action, warnings); `--once` or `--json` for snapshots.
 4. Lands with `scripts/land.sh <unit>` (squash, remove worktree and branch, never push).
 
 ## Scripts
@@ -44,6 +46,7 @@ Say "use pi", "delegate to pi" or "be the coordinator". The skill then:
 | `continue.sh` | Another worker run in the *existing* worktree — follow-ups, multi-part features that land as one squash. |
 | `monitor.sh` | Agent-facing watcher: `DONE` lines + per-worker status; guards missing driver output (launch failed / `PI_WORK` mismatch) with a remedy line, exits 1 after 5 min of nothing. |
 | `tail.sh` | Human-only live stream (`assistant text`, tool calls, errors, final result). Ctrl-C anytime; never touches workers. |
+| `progress.sh` | Human dashboard for every worker under `$PI_WORK`: state, tools/cap, idle, commits, dirty, gate, last action, warnings; `--json` for scripts. Read-only. |
 | `land.sh` | Gate + squash-merge onto local `main`, remove worktree and branch, never push. |
 | `pi-run.mjs` | The RPC driver: tool cap, loop nudge, idle watchdog, driver-owned verify gate. |
 | `slim-args.sh` | Default slim worker flags (sourced by launch/continue). |
@@ -52,7 +55,7 @@ Say "use pi", "delegate to pi" or "be the coordinator". The skill then:
 
 - Driver gate, baseline-aware: with `PI_VERIFY_CMD` set, the worker only edits and commits. The driver (`scripts/pi-run.mjs`) checks a clean tree and a commit, runs the checks, and sends failures back to the same pi session (`PI_VERIFY_ROUNDS`, default 2). Before the first turn it runs the verify command once on `PI_BASE` (throwaway worktree, cached per base+cmd in `$PI_WORK`, shared by all workers) and fails a worker only on failures *new* vs that baseline — a dirty repo no longer masks results. Set `PI_BASELINE_PREP` if the baseline worktree needs installed deps. `land.sh` skips its own re-run when `verify.ok` matches HEAD (true for baseline passes too).
 - Tool cap (`MAXTOOLS`), a nudge when any tool call repeats a third time, and a 6 minute idle watchdog.
-- Slim workers (`scripts/slim-args.sh`): no pi packages, skills or context files, thinking off; only the `block-forbidden-git-add` guard extension. The guard is structural: launch refuses without it (explicit opt-out `PI_GUARD_EXT=off`).
+- Slim workers (`scripts/slim-args.sh`): no pi packages, skills or context files, thinking off; only the `block-forbidden-git-add` guard extension. Opt-in `PI_WORKER_LSP=1` / `PI_WORKER_CODEGRAPH=1` add the LSP or codegraph extension; paths via `PI_LSP_EXT` / `PI_CODEGRAPH_EXT`. The guard is structural: launch refuses without it (explicit opt-out `PI_GUARD_EXT=off`).
 - `events.jsonl` lines carry a `t` timestamp, so slow runs can be measured.
 - Explicit outcomes: `result.txt`'s first line is `OUTCOME: <verdict>` (VERIFIED, SETTLED-UNVERIFIED, CAPPED, VERIFY-FAILED, TIMEOUT, STALLED, ERROR, EXITED) on every exit path, and `state.txt` records phase transitions the monitor prints as they happen — a run that ended settled-but-unverified never masquerades as verified.
 - Pre-flight in `launch.sh`: aborts on missing `node` or bad `PI_BASE`, warns on unset `MAXTOOLS` / `PI_VERIFY_CMD` / `PI_BASELINE_PREP`.
@@ -61,4 +64,4 @@ Exit codes of `pi-run.mjs`: 0 settled (and verified when gated), 1 error, 2 time
 
 ## Tests
 
-`bash test.sh` (from the skill directory): syntax-checks every script and unit-tests the baseline-diff logic in `scripts/lib/baseline.mjs` (no network, no pi needed).
+`bash test.sh` (from the skill directory) now covers script syntax, baseline diff, status parsing, progress CLI and the driver outcome guards (no network, no pi needed).

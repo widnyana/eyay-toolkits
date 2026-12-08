@@ -6,7 +6,7 @@ import path from 'node:path';
 
 const scriptPath = fileURLToPath(new URL('../scripts/slim-args.sh', import.meta.url));
 
-const VARS = ['PI_EXTRA_ARGS', 'PI_WORKER_LSP', 'PI_WORKER_CODEGRAPH', 'PI_LSP_EXT', 'PI_CODEGRAPH_EXT'];
+const VARS = ['PI_EXTRA_ARGS', 'PI_GUARD_EXT', 'PI_WORKER_LSP', 'PI_WORKER_CODEGRAPH', 'PI_LSP_EXT', 'PI_CODEGRAPH_EXT'];
 
 function run(overrides = {}) {
   const env = { ...process.env };

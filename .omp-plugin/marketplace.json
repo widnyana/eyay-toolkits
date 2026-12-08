@@ -14,7 +14,7 @@
       "name": "pi-coordinator",
       "description": "pi / omp skill: a coordinator that plans a job, hands each coding task to a separate pi worker over RPC, verifies every result itself, and lands passing work on local main as one squash commit per task.",
       "source": "./pi-packages/pi-coordinator",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "category": "development",
       "author": {
         "name": "widnyana",
