@@ -48,3 +48,14 @@ test('state.txt present → transitions print, no errors even when idle', () => 
   assert.match(r.stdout, /c: running/);
   assert.doesNotMatch(r.stderr, /No such file/);
 });
+
+test('events.jsonl present → tools and idle print, no arithmetic error', () => {
+  const S = mkdtempSync(join(tmpdir(), 'mon-'));
+  const out = join(S, 'out-d');
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, 'state.txt'), '12 running\n');
+  writeFileSync(join(out, 'events.jsonl'), '{"type":"tool_execution_start"}\n');
+  const r = run(['d'], { PI_WORK: S, PI_MISSING_TICKS: '30' }, 2_000);
+  assert.match(r.stdout, /d running tools=1 idle=\d+s/);
+  assert.doesNotMatch(r.stderr, /syntax error/);
+});

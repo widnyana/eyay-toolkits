@@ -39,7 +39,7 @@ while true; do
         if [ $((tick % 9)) = 0 ]; then
           ev=$out/events.jsonl
           n=$(grep -c '"tool_execution_start"' "$ev" 2>/dev/null); n=${n:-0}
-          age=$(( $(date +%s) - $(stat -f %m "$ev" 2>/dev/null || stat -c %Y "$ev" 2>/dev/null || date +%s) ))
+          age=$(( $(date +%s) - $(stat -c %Y "$ev" 2>/dev/null || stat -f %m "$ev" 2>/dev/null || date +%s) ))
           echo "$u $st tools=$n idle=${age}s"
         fi
       elif [ $((tick % 9)) = 0 ]; then
