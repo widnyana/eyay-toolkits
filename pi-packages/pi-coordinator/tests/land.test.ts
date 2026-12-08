@@ -81,4 +81,27 @@ function makeRepo(): string {
   console.log("ok   VERIFY_CMD failure refused");
 }
 
+// 5. primary checkout not on the base branch refused, nothing merged
+{
+  const dir = makeRepo();
+  sh("git checkout -q -b other", dir);
+  const r = runLand(dir);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /NOT 'main'/);
+  assert.match(sh("git --no-pager log --oneline -1", dir), /base/);
+  rmSync(dir, { recursive: true, force: true });
+  console.log("ok   checkout off the base branch refused");
+}
+
+// 6. PI_BASE names the base branch
+{
+  const dir = makeRepo();
+  sh("git branch -m main trunk", dir);
+  const r = runLand(dir, { PI_BASE: "trunk" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(sh("git --no-pager log --format=%s -1", dir), /fix\(scope\): one-line subject/);
+  rmSync(dir, { recursive: true, force: true });
+  console.log("ok   PI_BASE base branch");
+}
+
 console.log("all land.sh tests passed");

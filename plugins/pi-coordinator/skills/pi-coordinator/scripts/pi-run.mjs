@@ -19,6 +19,7 @@ import { spawn, execSync } from 'node:child_process';
 import { readFileSync, mkdirSync, writeFileSync, createWriteStream, existsSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { failureSet, normalize, newFailures } from './lib/baseline.mjs';
+import { firstFailureStreak } from './lib/toolerrors.mjs';
 
 const [cwd, promptFile, outDir, model = '', tmin = '45'] = process.argv.slice(2);
 mkdirSync(outDir, { recursive: true });
@@ -102,7 +103,10 @@ const gate = () => {
 let pi, timer, idleTimer;
 const done = (code) => { try { pi.stdin.end(); } catch {} setTimeout(() => { pi.kill(); process.exit(code); }, 2000); };
 // Every exit path goes through finish: outcome first line of result.txt, then state, then exit.
+let ended = false;
 const finish = (code, outcome, detail = '') => {
+  if (ended) return;
+  ended = true;
   writeFileSync(`${outDir}/result.txt`, `OUTCOME: ${outcome}\n${detail}`);
   state(`done: ${outcome}`);
   done(code);
@@ -110,6 +114,7 @@ const finish = (code, outcome, detail = '') => {
 
 let tools = 0, capped = false, wrapped = false, nudged = 0, nudging = false, rounds = 0, failed = '';
 const seen = new Map(); // tool signature -> times called
+const toolResults = [];
 
 const bump = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => finish(3, 'STALLED', 'no events for 6 minutes'), 6 * 60000); };
 
@@ -131,6 +136,14 @@ function drive() {
       events.write(line.startsWith('{') ? `{"t":${Date.now()},${line.slice(1)}\n` : line + '\n'); bump();
       let m;
       try { m = JSON.parse(line); } catch { continue; }
+      if (m.type === 'tool_execution_end') {
+        toolResults.push({ toolName: m.toolName, isError: Boolean(m.isError), text: m.result?.content?.[0]?.text ?? '' });
+        const broken = firstFailureStreak(toolResults);
+        if (broken) {
+          finish(1, 'ERROR', `tool ${broken.toolName} failed at each of its first 3 calls with: ${broken.text.slice(0, 200)}`);
+          continue;
+        }
+      }
       if (m.type === 'response' && m.command === 'prompt') {
         if (!m.success) finish(1, 'ERROR', 'PROMPT REJECTED: ' + m.error);
       } else if (m.type === 'tool_execution_start' && (() => {
