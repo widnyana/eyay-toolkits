@@ -4,11 +4,11 @@
 # Without this each worker loads every installed package (design-thinking, subagents, web access...):
 # bigger prompts per turn, extra ceremony, and workers that spawn their own sub-agents.
 # Override with PI_EXTRA_ARGS (set it to " " to run the full default pi).
-# Default guard: the block-forbidden-git-add pi package in this repo (exists when run from a repo checkout
-# or the marketplace clone, not from the plugin cache). Set PI_GUARD_EXT when it is elsewhere.
+# Default guard: scripts/guard/block-forbidden-git-add.ts, shipped with this skill (a verbatim copy of the
+# pi-packages/block-forbidden-git-add extension, kept in sync by scripts/check-drift.ts). Set PI_GUARD_EXT to use another.
 # The guard is structural: launch refuses to run without it (stage-all would otherwise be blocked by
 # prompt text only). Explicit opt-out: PI_GUARD_EXT=off.
-GUARD=${PI_GUARD_EXT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../.." && pwd)/pi-packages/block-forbidden-git-add/extensions/block-forbidden-git-add.ts}
+GUARD=${PI_GUARD_EXT:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/guard/block-forbidden-git-add.ts}
 if [ -z "${PI_EXTRA_ARGS:-}" ]; then
   PI_EXTRA_ARGS="--no-extensions --no-skills --no-prompt-templates --no-context-files --thinking ${PI_THINKING:-off}"
   if [ "$GUARD" = "off" ]; then echo "slim-args: git guard disabled by PI_GUARD_EXT=off — stage-all is NOT blocked structurally" >&2

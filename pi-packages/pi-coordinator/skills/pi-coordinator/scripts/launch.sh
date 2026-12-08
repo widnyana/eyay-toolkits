@@ -22,9 +22,9 @@ W="$R/.worktrees/$prefix/pi-$unit"
 mkdir -p "$S"
 [ -f "$S/$unit.txt" ] || { echo "missing prompt $S/$unit.txt"; exit 1; }
 cd "$R" || exit 1
-git worktree add "$W" -b "$prefix/pi-$unit" "$PI_BASE" >/dev/null 2>&1 || { echo "worktree add failed"; exit 1; }
+. "$HERE/slim-args.sh"
+git worktree add "$W" -b "$prefix/pi-$unit" "$PI_BASE" >"$S/wt-$unit.log" 2>&1 || { echo "worktree add failed: $(cat "$S/wt-$unit.log")"; exit 1; }
 rm -rf "$S/out-$unit"
 export MAXTOOLS=${MAXTOOLS:-60}
-. "$HERE/slim-args.sh"
 node "$HERE/pi-run.mjs" "$W" "$S/$unit.txt" "$S/out-$unit" "${PI_MODEL:-}" "${PI_TIMEOUT_MIN:-40}"
 echo "exit=$?"

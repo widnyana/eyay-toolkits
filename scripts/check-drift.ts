@@ -30,6 +30,14 @@ const SHARED: Entry[] = [
     plugin: "plugins/block-forbidden-git-add/hooks/scripts/block-forbidden-git-add.sh",
   },
   {
+    pi: "pi-packages/block-forbidden-git-add/extensions/block-forbidden-git-add.sh",
+    plugin: "pi-packages/pi-coordinator/skills/pi-coordinator/scripts/guard/block-forbidden-git-add.sh",
+  },
+  {
+    pi: "pi-packages/block-forbidden-git-add/extensions/block-forbidden-git-add.ts",
+    plugin: "pi-packages/pi-coordinator/skills/pi-coordinator/scripts/guard/block-forbidden-git-add.ts",
+  },
+  {
     pi: "pi-packages/iac-check-guard/extensions/iac-check-guard.sh",
     plugin: "plugins/iac-check-guard/hooks/scripts/iac-check-guard.sh",
   },
