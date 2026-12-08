@@ -84,7 +84,7 @@ method: `git pull` then re-run `pi install`.
 | Package | What it does | README |
 |---|---|---|
 
-| **pi-coordinator** | pi / omp skill: a coordinator that plans a job, hands each coding task to a sub-agent worker (pi Agent tool / omp task agent), verifies every result itself, and lands passing work on local main as one squash commit per task. | [README](pi-packages/pi-coordinator/README.md) |
+| **pi-coordinator** | pi / omp skill: a coordinator that plans a job, drives each coding task through a separate `pi --mode rpc` worker, verifies every result itself, and lands passing work on local main as one squash commit per task. | [README](pi-packages/pi-coordinator/README.md) |
 | **design-thinking** | [pi](https://pi.dev) / omp extension that flips the order: with `/dt` active, the agent draws the call graph (named failure paths) before writing code. Includes the `/cg`, `/cg-plan`, `/cg-review`, `/cg-map` prompt family, Graph Protocol delegation plans in `/cg-plan`, and `/research-prompt` (Meta Research Prompt Generator). Also carries an always-on LSP reminder: use the language server while one exists; otherwise the user hears once per session (UI sessions only) how to enable it. | [README](pi-packages/design-thinking/README.md) |
 | **iac-check-guard** | pi/omp extension that blocks IaC write/destructive commands (ansible, terragrunt/tofu/terraform apply-family including mise-wrapped forms) before the Bash tool runs. | [README](pi-packages/iac-check-guard/README.md) |
 | **agent-notify** | pi/omp extension that fires terminal-native banners (OSC 777/9/99, `notify-send`, Windows toast) when the agent finishes, needs an approval, or is retrying, so you can leave the terminal. | [README](pi-packages/agent-notify/README.md) |
