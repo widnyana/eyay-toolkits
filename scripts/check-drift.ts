@@ -14,7 +14,8 @@
  *   bun scripts/check-drift.ts          # sync shared files (writes)
  *   bun scripts/check-drift.ts --check  # verify only; exit 1 on drift (for pre-commit)
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 type Entry = { pi: string; plugin: string; transform?: (s: string) => string };
 
@@ -54,6 +55,17 @@ const SHARED: Entry[] = [
  ];
 
 
+// Tree class: every file under `pi` is copied verbatim (content and exec bit) into `plugin`;
+// a file that exists only under `plugin` is drift too.
+const TREES: { pi: string; plugin: string }[] = [
+  { pi: "pi-packages/pi-coordinator/skills/pi-coordinator", plugin: "plugins/pi-coordinator/skills/pi-coordinator" },
+];
+
+const listFiles = (dir: string, prefix = ""): string[] =>
+  readdirSync(join(dir, prefix), { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? listFiles(dir, join(prefix, entry.name)) : [join(prefix, entry.name)],
+  );
+
 function main() {
   const checkOnly = process.argv.includes("--check");
   const problems: string[] = [];
@@ -68,6 +80,34 @@ function main() {
     } else {
       writeFileSync(e.plugin, e.transform ? e.transform(src) : src);
       console.log(`synced  ${e.plugin}  <-  ${e.pi}${e.transform ? "  (transformed)" : ""}`);
+    }
+  }
+
+  for (const tree of TREES) {
+    const source = listFiles(tree.pi);
+    for (const relative of source) {
+      const from = join(tree.pi, relative);
+      const to = join(tree.plugin, relative);
+      const content = readFileSync(from);
+      const executable = (statSync(from).mode & 0o111) !== 0;
+      const same =
+        existsSync(to) &&
+        content.equals(readFileSync(to)) &&
+        ((statSync(to).mode & 0o111) !== 0) === executable;
+      if (same) { console.log(`equal   ${to}  ==  ${from}`); continue; }
+      if (checkOnly) {
+        problems.push(`drift: ${from} != ${to} (run: bun scripts/check-drift.ts)`);
+        continue;
+      }
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(to, content);
+      chmodSync(to, executable ? 0o755 : 0o644);
+      console.log(`synced  ${to}  <-  ${from}`);
+    }
+    if (existsSync(tree.plugin)) {
+      for (const relative of listFiles(tree.plugin)) {
+        if (!source.includes(relative)) problems.push(`extra: ${join(tree.plugin, relative)} has no counterpart under ${tree.pi}`);
+      }
     }
   }
 

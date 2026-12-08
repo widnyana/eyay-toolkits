@@ -4,4 +4,4 @@
 set -e
 cd "$(dirname "$0")"
 for f in scripts/*.sh; do bash -n "$f" && echo "ok: bash syntax $f"; done
-node --test tests/
+node --test tests/*.test.mjs

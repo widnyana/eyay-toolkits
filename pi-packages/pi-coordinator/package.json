@@ -1,8 +1,8 @@
 {
   "name": "@widnyana/pi-coordinator",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
-  "description": "pi / omp coordinator skill: plan a job, hand each coding task to a sub-agent worker (pi Agent tool / omp task agent), verify every result yourself, and land passing work on local main as one squash commit per task.",
+  "description": "pi / omp skill: a coordinator that plans a job, hands each coding task to a separate pi worker over RPC, verifies every result itself, and lands passing work on local main as one squash commit per task.",
   "author": {
     "name": "Widnyana Putra",
     "url": "https://github.com/widnyana"

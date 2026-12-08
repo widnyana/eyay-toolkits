@@ -12,8 +12,8 @@
   "plugins": [
     {
       "name": "pi-coordinator",
-      "description": "Coordinator skill that plans a job, hands each coding task to a sub-agent worker (pi Agent tool / omp task agent), verifies every result itself, and lands passing work on local main as one squash commit per task.",
-      "version": "0.1.1",
+      "description": "pi / omp skill: a coordinator that plans a job, hands each coding task to a separate pi worker over RPC, verifies every result itself, and lands passing work on local main as one squash commit per task.",
+      "version": "0.2.0",
       "source": "./pi-packages/pi-coordinator",
       "category": "development",
       "author": {
